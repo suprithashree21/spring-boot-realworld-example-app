@@ -23,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(CurrentUserApi.class)
@@ -36,6 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 public class CurrentUserApiTest extends TestWithCurrentUser {
 
   @Autowired private MockMvc mvc;
+
+  @Autowired private PasswordEncoder passwordEncoder;
 
   @MockBean private UserQueryService userQueryService;
 
@@ -116,6 +119,42 @@ public class CurrentUserApiTest extends TestWithCurrentUser {
         .put("/user")
         .then()
         .statusCode(200);
+  }
+
+  @Test
+  public void should_hash_password_when_update_user_password() throws Exception {
+    String newPassword = "newpassword123";
+
+    Map<String, Object> param =
+        new HashMap<String, Object>() {
+          {
+            put(
+                "user",
+                new HashMap<String, Object>() {
+                  {
+                    put("email", email);
+                    put("username", username);
+                    put("password", newPassword);
+                  }
+                });
+          }
+        };
+
+    when(userRepository.findByEmail(eq(email))).thenReturn(Optional.of(user));
+    when(userQueryService.findById(eq(user.getId()))).thenReturn(Optional.of(userData));
+
+    given()
+        .contentType("application/json")
+        .header("Authorization", "Token " + token)
+        .body(param)
+        .when()
+        .put("/user")
+        .then()
+        .statusCode(200);
+
+    org.junit.jupiter.api.Assertions.assertTrue(
+        passwordEncoder.matches(newPassword, user.getPassword()),
+        "stored password should be a hash of the new password so the user can sign in");
   }
 
   @Test
